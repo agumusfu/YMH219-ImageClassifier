@@ -29,7 +29,7 @@ public class ImageClassifierService : IDisposable
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "YMH219-ImageClassifier");
         Directory.CreateDirectory(modelDir);
-        ModelFilePath = Path.Combine(modelDir, "image_classifier_model_v2.zip");
+        ModelFilePath = Path.Combine(modelDir, "image_classifier_model_v3.zip");
     }
 
     public (bool Success, string Message) TryLoadExistingModel()
@@ -88,7 +88,9 @@ public class ImageClassifierService : IDisposable
             var pipeline = _mlContext.Transforms.Conversion.MapValueToKey("LabelKey", nameof(ImageInput.Label))
                 .Append(_mlContext.MulticlassClassification.Trainers.LbfgsMaximumEntropy(
                     labelColumnName: "LabelKey",
-                    featureColumnName: nameof(ImageInput.Features)))
+                    featureColumnName: nameof(ImageInput.Features),
+                    l1Regularization: 0.01f,
+                    l2Regularization: 0.05f))
                 .Append(_mlContext.Transforms.Conversion.MapKeyToValue("PredictedLabel"));
 
             _model = pipeline.Fit(split.TrainSet);
@@ -192,11 +194,15 @@ public class ImageClassifierService : IDisposable
         try
         {
             using var original = new Bitmap(imagePath);
+            Rectangle cropRect = FindForegroundBounds(original);
             using var resized = new Bitmap(ImageInput.FeatureWidth, ImageInput.FeatureHeight);
             using (var g = Graphics.FromImage(resized))
             {
                 g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-                g.DrawImage(original, 0, 0, ImageInput.FeatureWidth, ImageInput.FeatureHeight);
+                g.DrawImage(original,
+                    new Rectangle(0, 0, ImageInput.FeatureWidth, ImageInput.FeatureHeight),
+                    cropRect,
+                    GraphicsUnit.Pixel);
             }
 
             float[] features = new float[ImageInput.FeatureLength];
@@ -237,6 +243,43 @@ public class ImageClassifierService : IDisposable
             return null;
         }
     }
+
+    private static Rectangle FindForegroundBounds(Bitmap bmp)
+    {
+        int w = bmp.Width, h = bmp.Height;
+        // Köşe piksellerinden arka plan parlaklığını tahmin et
+        float bgLum = (GetLum(bmp.GetPixel(0, 0)) + GetLum(bmp.GetPixel(w - 1, 0))
+                     + GetLum(bmp.GetPixel(0, h - 1)) + GetLum(bmp.GetPixel(w - 1, h - 1))) / 4f;
+
+        int minX = w, minY = h, maxX = -1, maxY = -1;
+        int step = Math.Max(1, Math.Min(w, h) / 64);
+        for (int y = 0; y < h; y += step)
+        {
+            for (int x = 0; x < w; x += step)
+            {
+                if (Math.Abs(GetLum(bmp.GetPixel(x, y)) - bgLum) > 0.18f)
+                {
+                    if (x < minX) minX = x;
+                    if (y < minY) minY = y;
+                    if (x > maxX) maxX = x;
+                    if (y > maxY) maxY = y;
+                }
+            }
+        }
+
+        if (maxX - minX < w / 8 || maxY - minY < h / 8)
+            return new Rectangle(0, 0, w, h);
+
+        int pad = Math.Max(2, step * 2);
+        int rx = Math.Max(0, minX - pad);
+        int ry = Math.Max(0, minY - pad);
+        int rw = Math.Min(w - rx, (maxX - minX) + pad * 2);
+        int rh = Math.Min(h - ry, (maxY - minY) + pad * 2);
+        return new Rectangle(rx, ry, rw, rh);
+    }
+
+    private static float GetLum(Color c)
+        => (0.299f * c.R + 0.587f * c.G + 0.114f * c.B) / 255f;
 
     private static float[] NormalizeProbabilities(float[] scores)
     {
