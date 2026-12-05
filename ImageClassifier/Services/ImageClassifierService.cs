@@ -118,16 +118,16 @@ public class ImageClassifierService : IDisposable
     public (bool Success, ClassificationResult? Result, string Message) PredictImage(string imagePath)
     {
         if (!IsModelLoaded || _predictionEngine == null)
-            return (false, "Önce bir model yüklenmeli veya eğitilmelidir.", null);
+            return (false, null, "Önce bir model yüklenmeli veya eğitilmelidir.");
 
         if (!File.Exists(imagePath))
-            return (false, $"Görüntü dosyası bulunamadı: {imagePath}", null);
+            return (false, null, $"Görüntü dosyası bulunamadı: {imagePath}");
 
         try
         {
             float[]? features = ExtractFeatures(imagePath);
             if (features == null)
-                return (false, $"Geçersiz veya okunamayan görüntü dosyası: {Path.GetFileName(imagePath)}", null);
+                return (false, null, $"Geçersiz veya okunamayan görüntü dosyası: {Path.GetFileName(imagePath)}");
 
             var prediction = _predictionEngine.Predict(new ImageInput { Features = features });
             float[] probs = Softmax(prediction.Score);
@@ -152,7 +152,7 @@ public class ImageClassifierService : IDisposable
         }
         catch (Exception ex)
         {
-            return (false, $"Tahmin sırasında hata oluştu: {ex.Message}", null);
+            return (false, null, $"Tahmin sırasında hata oluştu: {ex.Message}");
         }
     }
 
