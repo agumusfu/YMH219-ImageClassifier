@@ -26,7 +26,7 @@ Bu proje, **Microsoft.ML (ML.NET)** kullanılarak etiketli görüntü veri seti 
 
 - **Platform:** C# / .NET 8.0 (`net8.0-windows`) Windows Forms
 - **NuGet Paketi:** `Microsoft.ML` (`3.0.1`)
-- **Algoritma:** `LbfgsMaximumEntropy` çoklu sınıf sınıflandırıcı (`16x16` RGB 768 boyutlu öznitelik vektörü)
+- **Algoritma:** `LbfgsMaximumEntropy` çoklu sınıf sınıflandırıcı (`16x16` normalize parlaklık, şekil silüeti ve kenar gradyanı 768 boyutlu öznitelik vektörü)
 - **Dosya İşlemleri:** `System.IO.StreamWriter` (tahmin sonuçlarını `.txt` dosyasına kaydetme)
 
 ---

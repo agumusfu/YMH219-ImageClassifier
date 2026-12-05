@@ -52,9 +52,9 @@ partial class MainForm
         btnSelectImage.Click += btnSelectImage_Click;
         pnlTop.Controls.Add(btnSelectImage);
 
-        btnBatchFolder.Text = "Klasör Toplu Tahmin";
+        btnBatchFolder.Text = "Toplu Tahmin";
         btnBatchFolder.Location = new Point(155, 10);
-        btnBatchFolder.Size = new Size(175, 38);
+        btnBatchFolder.Size = new Size(150, 38);
         btnBatchFolder.BackColor = Color.FromArgb(50, 110, 200);
         btnBatchFolder.ForeColor = Color.White;
         btnBatchFolder.FlatStyle = FlatStyle.Flat;
@@ -62,7 +62,7 @@ partial class MainForm
         pnlTop.Controls.Add(btnBatchFolder);
 
         btnTrainModel.Text = "Modeli Eğit";
-        btnTrainModel.Location = new Point(338, 10);
+        btnTrainModel.Location = new Point(313, 10);
         btnTrainModel.Size = new Size(130, 38);
         btnTrainModel.BackColor = Color.FromArgb(200, 140, 30);
         btnTrainModel.ForeColor = Color.White;
@@ -71,8 +71,8 @@ partial class MainForm
         pnlTop.Controls.Add(btnTrainModel);
 
         btnExportResults.Text = "Sonuçları Kaydet";
-        btnExportResults.Location = new Point(476, 10);
-        btnExportResults.Size = new Size(155, 38);
+        btnExportResults.Location = new Point(451, 10);
+        btnExportResults.Size = new Size(165, 38);
         btnExportResults.BackColor = Color.FromArgb(0, 140, 130);
         btnExportResults.ForeColor = Color.White;
         btnExportResults.FlatStyle = FlatStyle.Flat;
@@ -82,7 +82,7 @@ partial class MainForm
         lblModelStatus.Text = "Model: Hazırlanıyor...";
         lblModelStatus.Font = new Font("Segoe UI", 9.5f, FontStyle.Bold);
         lblModelStatus.ForeColor = Color.LightSkyBlue;
-        lblModelStatus.Location = new Point(650, 19);
+        lblModelStatus.Location = new Point(635, 19);
         lblModelStatus.AutoSize = true;
         pnlTop.Controls.Add(lblModelStatus);
 

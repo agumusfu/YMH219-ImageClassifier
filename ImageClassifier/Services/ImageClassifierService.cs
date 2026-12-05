@@ -29,7 +29,7 @@ public class ImageClassifierService : IDisposable
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "YMH219-ImageClassifier");
         Directory.CreateDirectory(modelDir);
-        ModelFilePath = Path.Combine(modelDir, "image_classifier_model.zip");
+        ModelFilePath = Path.Combine(modelDir, "image_classifier_model_v2.zip");
     }
 
     public (bool Success, string Message) TryLoadExistingModel()
@@ -130,7 +130,7 @@ public class ImageClassifierService : IDisposable
                 return (false, null, $"Geçersiz veya okunamayan görüntü dosyası: {Path.GetFileName(imagePath)}");
 
             var prediction = _predictionEngine.Predict(new ImageInput { Features = features });
-            float[] probs = Softmax(prediction.Score);
+            float[] probs = NormalizeProbabilities(prediction.Score);
 
             var classScores = new Dictionary<string, float>();
             for (int i = 0; i < probs.Length && i < _classLabels.Length; i++)
@@ -200,15 +200,34 @@ public class ImageClassifierService : IDisposable
             }
 
             float[] features = new float[ImageInput.FeatureLength];
-            int idx = 0;
+            // Renkten bağımsız şekil silüeti + kenar gradyanı + normalize parlaklık (3 kanal x 16x16 = 768)
+            float[,] lum = new float[ImageInput.FeatureHeight, ImageInput.FeatureWidth];
+            float minL = 1f, maxL = 0f;
             for (int y = 0; y < ImageInput.FeatureHeight; y++)
             {
                 for (int x = 0; x < ImageInput.FeatureWidth; x++)
                 {
                     Color c = resized.GetPixel(x, y);
-                    features[idx++] = c.R / 255f;
-                    features[idx++] = c.G / 255f;
-                    features[idx++] = c.B / 255f;
+                    float l = (0.299f * c.R + 0.587f * c.G + 0.114f * c.B) / 255f;
+                    lum[y, x] = l;
+                    if (l < minL) minL = l;
+                    if (l > maxL) maxL = l;
+                }
+            }
+
+            float range = Math.Max(0.05f, maxL - minL);
+            int idx = 0;
+            for (int y = 0; y < ImageInput.FeatureHeight; y++)
+            {
+                for (int x = 0; x < ImageInput.FeatureWidth; x++)
+                {
+                    float normL = (lum[y, x] - minL) / range;
+                    float gx = x < ImageInput.FeatureWidth - 1 ? Math.Abs(lum[y, x + 1] - lum[y, x]) : 0f;
+                    float gy = y < ImageInput.FeatureHeight - 1 ? Math.Abs(lum[y + 1, x] - lum[y, x]) : 0f;
+                    float mask = normL > 0.45f ? 1f : 0f;
+                    features[idx++] = normL;
+                    features[idx++] = mask;
+                    features[idx++] = Math.Min(1f, (gx + gy) * 2.5f);
                 }
             }
             return features;
@@ -219,21 +238,31 @@ public class ImageClassifierService : IDisposable
         }
     }
 
-    private static float[] Softmax(float[] scores)
+    private static float[] NormalizeProbabilities(float[] scores)
     {
         if (scores == null || scores.Length == 0) return Array.Empty<float>();
+
+        // LbfgsMaximumEntropy zaten [0, 1] aralığında ve toplamı ~1 olan olasılıklar döndürür;
+        // ikinci kez Softmax uygulamak olasılıkları yapay olarak düşürür.
+        float sum = scores.Sum();
+        bool alreadyProbabilities = scores.All(s => s >= -0.001f && s <= 1.001f) && sum > 0.95f && sum < 1.05f;
+        if (alreadyProbabilities)
+        {
+            return scores.Select(s => Math.Clamp(s, 0f, 1f)).ToArray();
+        }
+
         float max = scores.Max();
-        double sum = 0;
+        double expSum = 0;
         double[] exps = new double[scores.Length];
         for (int i = 0; i < scores.Length; i++)
         {
             exps[i] = Math.Exp(scores[i] - max);
-            sum += exps[i];
+            expSum += exps[i];
         }
         float[] probs = new float[scores.Length];
         for (int i = 0; i < scores.Length; i++)
         {
-            probs[i] = sum > 0 ? (float)(exps[i] / sum) : 0f;
+            probs[i] = expSum > 0 ? (float)(exps[i] / expSum) : 0f;
         }
         return probs;
     }
